@@ -2,13 +2,21 @@
 
 All notable changes to `MailHistory` will be documented in this file.
 
+## 3.1.4 - 2026-12-06
+
+### Fixed
+
+- Queued mailables (`ShouldQueue`) that call `configureMetadataHash()` in their constructor failed to queue with `Serialization of 'Closure' is not allowed` under the mailgun, ses, postmark, smtp, sendgrid and resend mailers. The provider header callback now travels as a `SerializableClosure` and still adds the header when the mail is sent (c73b819).
+- Requires `laravel/serializable-closure` (^1.3 | ^2.0), already present in every Laravel app.
+
 ## 3.1.3 - 2026-08-24
 
 ### Fixed
 
-- **Reports crashed on PostgreSQL.** `GetMailHistoryReport::trends()` and `byProvider()` quoted their column aliases with MySQL backticks and bucketed periods with `DATE_FORMAT()`, both of which are MySQL-only. On PostgreSQL the dashboard died with `SQLSTATE[42601]: syntax error at or near "\`"`. Aliases now go through the connection's own query grammar, and the period expression has a `pgsql` arm using `to_char()` with ISO week numbering.
-
+- **Reports crashed on PostgreSQL.** `GetMailHistoryReport::trends()` and `byProvider()` quoted their column aliases with MySQL backticks and bucketed periods with `DATE_FORMAT()`, both of which are MySQL-only. On PostgreSQL the dashboard died with `SQLSTATE[42601]: syntax error at or near "\`"`. Aliases now go through the connection's own query grammar, and the period expression has a `pgsql`arm using`to_char()` with ISO week numbering.
+  
   The test suite runs on SQLite, which accepts backticks as an identifier quote, so this never surfaced locally. New tests assert the emitted dialect per driver by reading the grammar, so no MySQL or PostgreSQL server is needed to keep them honest.
+  
 
 ## 3.1.2 - 2026-06-25
 
@@ -47,6 +55,7 @@ Sending → Sent → Delivered → Opened → Clicked
                      ↘ Bounced / Complained / Failed
 
 
+
 ```
 - **6 new status constants** — Delivered, Opened, Clicked, Bounced, Complained, Failed
 - **`mail_history_events` table** — Append-only event log with provider, IP, user-agent, URL, and raw payload
@@ -66,6 +75,7 @@ MAILHISTORY_WEBHOOKS_ENABLED=true
 MAILHISTORY_MAILGUN_SIGNING_KEY=your-key
 
 
+
 ```
 #### Open & Click Tracking
 
@@ -78,6 +88,7 @@ Self-hosted tracking without provider webhooks:
 ```env
 MAILHISTORY_TRACK_OPENS=true
 MAILHISTORY_TRACK_CLICKS=true
+
 
 
 ```
@@ -112,6 +123,7 @@ Built-in dashboard with Livewire 3 & 4 dual support:
 MAILHISTORY_UI_ENABLED=true
 
 
+
 ```
 #### Artisan Commands
 
@@ -138,6 +150,7 @@ MAILHISTORY_UI_ENABLED=true
 composer update cleaniquecoders/mailhistory
 php artisan vendor:publish --tag="mailhistory-migrations"
 php artisan migrate
+
 
 
 ```
