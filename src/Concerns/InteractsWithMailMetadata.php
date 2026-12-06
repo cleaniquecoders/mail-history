@@ -2,7 +2,9 @@
 
 namespace CleaniqueCoders\MailHistory\Concerns;
 
+use Closure;
 use Illuminate\Support\Str;
+use Laravel\SerializableClosure\SerializableClosure;
 
 trait InteractsWithMailMetadata
 {
@@ -47,16 +49,16 @@ trait InteractsWithMailMetadata
         $driver = config('mail.default');
 
         match ($driver) {
-            'mailgun' => $this->withSymfonyMessage(function ($message) use ($hash) {
+            'mailgun' => $this->withProviderHeader(static function ($message) use ($hash) {
                 $message->getHeaders()->addTextHeader('X-Mailgun-Variables', json_encode(['hash' => $hash]));
             }),
-            'ses' => $this->withSymfonyMessage(function ($message) use ($hash) {
+            'ses' => $this->withProviderHeader(static function ($message) use ($hash) {
                 $message->getHeaders()->addTextHeader('X-SES-MESSAGE-TAGS', "hash={$hash}");
             }),
-            'postmark' => $this->withSymfonyMessage(function ($message) use ($hash) {
+            'postmark' => $this->withProviderHeader(static function ($message) use ($hash) {
                 $message->getHeaders()->addTextHeader('X-PM-Metadata-hash', $hash);
             }),
-            'sendgrid', 'smtp' => $this->withSymfonyMessage(function ($message) use ($hash) {
+            'sendgrid', 'smtp' => $this->withProviderHeader(static function ($message) use ($hash) {
                 // SendGrid reads unique args from X-SMTPAPI header
                 $existing = $message->getHeaders()->get('X-SMTPAPI');
                 $smtpApi = $existing ? json_decode($existing->getBody(), true) : [];
@@ -66,12 +68,21 @@ trait InteractsWithMailMetadata
                 }
                 $message->getHeaders()->addTextHeader('X-SMTPAPI', json_encode($smtpApi));
             }),
-            'resend' => $this->withSymfonyMessage(function ($message) use ($hash) {
+            'resend' => $this->withProviderHeader(static function ($message) use ($hash) {
                 $message->getHeaders()->addTextHeader('X-Entity-Ref-ID', $hash);
             }),
             default => $this,
         };
 
         return $this;
+    }
+
+    /**
+     * A queued mailable is serialized and a bare closure cannot be, so the
+     * header callback travels wrapped and runs when the mail is sent.
+     */
+    protected function withProviderHeader(Closure $callback): self
+    {
+        return $this->withSymfonyMessage(new SerializableClosure($callback));
     }
 }
